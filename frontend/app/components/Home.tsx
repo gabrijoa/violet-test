@@ -1,11 +1,9 @@
-// frontend/src/app/components/Home.tsx
 'use client';
 
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import AgricultorForm from './AgricultorForm';
 
-// Interface do Agricultor (vindo da API)
 interface Agricultor {
   _id: string;
   fullName: string;
@@ -15,7 +13,6 @@ interface Agricultor {
   active: boolean;
 }
 
-// Interface para os dados do formulário
 interface AgricultorFormData {
   fullName: string;
   cpf: string;
@@ -25,6 +22,40 @@ interface AgricultorFormData {
 }
 
 const API_URL = 'http://localhost:3000/agricultores';
+
+// Componente para botões de ação
+const ActionButton = ({ 
+  onClick, 
+  className, 
+  disabled = false, 
+  children 
+}: { 
+  onClick: () => void; 
+  className: string; 
+  disabled?: boolean; 
+  children: React.ReactNode; 
+}) => (
+  <button
+    onClick={onClick}
+    className={`text-sm font-medium transition-colors ${className} ${
+      disabled ? 'opacity-50 cursor-not-allowed' : ''
+    }`}
+    disabled={disabled}
+  >
+    {children}
+  </button>
+);
+
+// Componente para status badge
+const StatusBadge = ({ active }: { active: boolean }) => (
+  <span className={`px-3 py-1 text-xs font-semibold rounded-full ${
+    active 
+      ? 'bg-green-900 text-green-200 border border-green-700' 
+      : 'bg-red-900 text-red-200 border border-red-700'
+  }`}>
+    {active ? 'Ativo' : 'Inativo'}
+  </span>
+);
 
 export default function Home() {
   const [agricultores, setAgricultores] = useState<Agricultor[]>([]);
@@ -55,28 +86,28 @@ export default function Home() {
     setEditingAgricultor(null);
   };
 
-  // LÓGICA DE SUBMISSÃO CORRIGIDA
   const handleSubmit = async (formData: AgricultorFormData) => {
     try {
+      const dataToSubmit = editingAgricultor
+        ? {
+            fullName: formData.fullName,
+            birthDate: formData.birthDate || undefined,
+            phone: formData.phone || undefined,
+            active: formData.active,
+          }
+        : {
+            fullName: formData.fullName,
+            cpf: formData.cpf,
+            birthDate: formData.birthDate || undefined,
+            phone: formData.phone || undefined,
+          };
+
       if (editingAgricultor) {
-        // Para ATUALIZAR, enviamos todos os dados, incluindo o 'active'
-        const dataToSubmit = {
-          fullName: formData.fullName,
-          birthDate: formData.birthDate || undefined,
-          phone: formData.phone || undefined,
-          active: formData.active,
-        };
         await axios.put(`${API_URL}/${editingAgricultor._id}`, dataToSubmit);
       } else {
-        // Para CRIAR, enviamos apenas os campos permitidos pelo CreateAgricultorDto
-        const dataToSubmit = {
-          fullName: formData.fullName,
-          cpf: formData.cpf,
-          birthDate: formData.birthDate || undefined,
-          phone: formData.phone || undefined,
-        };
         await axios.post(API_URL, dataToSubmit);
       }
+      
       fetchAgricultores();
       handleCloseModal();
     } catch (error: any) {
@@ -103,12 +134,12 @@ export default function Home() {
   const handleDelete = async (agricultor: Agricultor) => {
     if (!window.confirm(`Tem certeza que deseja excluir ${agricultor.fullName}?`)) return;
 
+    if (agricultor.active) {
+      alert('Para excluir, primeiro inative o agricultor.');
+      return;
+    }
+
     try {
-      if (agricultor.active) {
-        // A regra de negócio exige que o usuário seja inativado primeiro
-        alert('Para excluir, primeiro inative o agricultor.');
-        return;
-      }
       await axios.delete(`${API_URL}/${agricultor._id}`);
       fetchAgricultores();
       alert('Agricultor excluído com sucesso!');
@@ -119,49 +150,60 @@ export default function Home() {
   };
 
   return (
-    <div className="w-full max-w-6xl">
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-bold text-gray-800">Cadastro de Agricultores</h1>
+    <div className="w-full">
+      <div className="flex justify-between items-center mb-8">
+        <h1 className="text-3xl font-bold text-white">Cadastro de Agricultores</h1>
         <button
           onClick={() => handleOpenModal(null)}
-          className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 transition"
+          className="btn-success"
         >
           Cadastrar Novo
         </button>
       </div>
 
-      <div className="bg-white shadow-md rounded-lg overflow-hidden">
-        <table className="min-w-full divide-y divide-gray-200">
-          <thead className="bg-gray-100">
+      <div className="card overflow-hidden">
+        <table className="min-w-full divide-y divide-gray-600">
+          <thead className="bg-gray-700">
             <tr>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Nome Completo</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">CPF</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Ações</th>
+              <th className="table-header">Nome Completo</th>
+              <th className="table-header">CPF</th>
+              <th className="table-header">Status</th>
+              <th className="table-header">Ações</th>
             </tr>
           </thead>
-          <tbody className="bg-white divide-y divide-gray-200">
+          <tbody className="bg-gray-800 divide-y divide-gray-600">
             {agricultores.map((agricultor) => (
-              <tr key={agricultor._id} className="hover:bg-gray-50">
-                <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{agricultor.fullName}</td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{agricultor.cpf}</td>
-                <td className="px-6 py-4 whitespace-nowrap">
-                  <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${agricultor.active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
-                    {agricultor.active ? 'Ativo' : 'Inativo'}
-                  </span>
+              <tr key={agricultor._id} className="hover:bg-gray-700 transition-colors">
+                <td className="table-cell font-medium text-white">{agricultor.fullName}</td>
+                <td className="table-cell">{agricultor.cpf}</td>
+                <td className="table-cell">
+                  <StatusBadge active={agricultor.active} />
                 </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                  <button onClick={() => handleOpenModal(agricultor)} className="text-indigo-600 hover:text-indigo-900 mr-4">Editar</button>
-                  <button onClick={() => handleToggleActive(agricultor)} className={`mr-4 ${ agricultor.active ? 'text-yellow-600 hover:text-yellow-900' : 'text-green-600 hover:text-green-900'}`}>
-                    {agricultor.active ? 'Inativar' : 'Ativar'}
-                  </button>
-                  <button
-                    onClick={() => handleDelete(agricultor)}
-                    className="text-red-600 hover:text-red-900 disabled:text-gray-400 disabled:cursor-not-allowed"
-                    disabled={agricultor.active}
-                  >
-                    Excluir
-                  </button>
+                <td className="table-cell">
+                  <div className="flex space-x-3">
+                    <ActionButton
+                      onClick={() => handleOpenModal(agricultor)}
+                      className="text-indigo-400 hover:text-indigo-300"
+                    >
+                      Editar
+                    </ActionButton>
+                    <ActionButton
+                      onClick={() => handleToggleActive(agricultor)}
+                      className={agricultor.active 
+                        ? 'text-yellow-400 hover:text-yellow-300' 
+                        : 'text-green-400 hover:text-green-300'
+                      }
+                    >
+                      {agricultor.active ? 'Inativar' : 'Ativar'}
+                    </ActionButton>
+                    <ActionButton
+                      onClick={() => handleDelete(agricultor)}
+                      className="text-red-400 hover:text-red-300"
+                      disabled={agricultor.active}
+                    >
+                      Excluir
+                    </ActionButton>
+                  </div>
                 </td>
               </tr>
             ))}
